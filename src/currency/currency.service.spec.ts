@@ -10,12 +10,16 @@ describe('CurrencyService', () => {
     service = new CurrencyService();
   });
 
-  it('pins naira at ₦1,000 per dollar without calling the rates API', async () => {
+  it('uses the live market rate for naira, not a fixed ₦1,000', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ result: 'success', rates: { NGN: 1550 } }),
+    });
+
     await expect(service.getLocalCurrency('Africa/Lagos')).resolves.toEqual({
       currency: 'NGN',
-      usdRate: 1000,
+      usdRate: 1550,
     });
-    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('uses the market rate for other currencies and caches it', async () => {
@@ -36,8 +40,14 @@ describe('CurrencyService', () => {
     fetchMock.mockRejectedValue(new Error('network down'));
     const usd = { currency: 'USD', usdRate: 1 };
 
-    await expect(service.getLocalCurrency('Nowhere/Land')).resolves.toEqual(usd);
-    await expect(service.getLocalCurrency('Europe/London')).resolves.toEqual(usd);
-    await expect(service.getLocalCurrency('America/New_York')).resolves.toEqual(usd);
+    await expect(service.getLocalCurrency('Nowhere/Land')).resolves.toEqual(
+      usd,
+    );
+    await expect(service.getLocalCurrency('Europe/London')).resolves.toEqual(
+      usd,
+    );
+    await expect(service.getLocalCurrency('America/New_York')).resolves.toEqual(
+      usd,
+    );
   });
 });

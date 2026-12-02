@@ -4,8 +4,6 @@ import countryToCurrency from 'country-to-currency';
 import { getErrorMessage } from '../utils';
 
 export const BASE_CURRENCY = 'USD';
-/** Naira follows the pricing formula (₦1,000 = 1 credit = $1), not the market rate. */
-export const PINNED_USD_RATES: Record<string, number> = { NGN: 1000 };
 
 const RATES_URL = `https://open.er-api.com/v6/latest/${BASE_CURRENCY}`;
 const RATES_TTL_MS = 24 * 60 * 60 * 1000;
@@ -34,8 +32,9 @@ export class CurrencyService {
     ];
     if (!currency || currency === BASE_CURRENCY) return USD_ONLY;
 
-    const usdRate =
-      PINNED_USD_RATES[currency] ?? (await this.getMarketRates())[currency];
+    // Market rate for every currency (naira included): checkout charges USD, so a
+    // fixed ₦1,000/$ shows Nigerian buyers a price their card won't actually be charged.
+    const usdRate = (await this.getMarketRates())[currency];
     return usdRate ? { currency, usdRate } : USD_ONLY;
   }
 
