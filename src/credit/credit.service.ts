@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { PaymentService } from '../payment/payment.service';
+import { PAYSTACK_CURRENCY, PaymentService } from '../payment/payment.service';
 import { BuyCreditsDto } from './dto/buy-credits.dto';
 import { DiscountService } from '../discount/discount.service';
 import { BadgesService } from '../badges/badges.service';
@@ -194,6 +194,25 @@ export class CreditService {
       });
       throw new BadRequestException(
         `Payment was not successful. Status: ${verifyData.status}`,
+      );
+    }
+
+    // Never credit on "success" alone: Paystack must have charged exactly what our
+    // own record says, in USD, or the reference was reused for a cheaper charge.
+    const expectedSubunits = Math.round(payment.amount * 100);
+    if (
+      verifyData.currency !== PAYSTACK_CURRENCY ||
+      verifyData.amount !== expectedSubunits
+    ) {
+      this.logger.error(
+        `Paystack amount mismatch for ${reference}: charged ${verifyData.amount} ${verifyData.currency}, expected ${expectedSubunits} ${PAYSTACK_CURRENCY}`,
+      );
+      await this.prisma.payment.update({
+        where: { id: payment.id },
+        data: { status: PaymentStatus.FAILED },
+      });
+      throw new BadRequestException(
+        'Payment amount does not match this purchase.',
       );
     }
 

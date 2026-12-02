@@ -8,7 +8,7 @@ import { createHmac, timingSafeEqual } from 'crypto';
 import { getErrorMessage } from '../utils';
 
 /** Needs USD enabled on the Paystack account. */
-const PAYSTACK_CURRENCY = 'USD';
+export const PAYSTACK_CURRENCY = 'USD';
 
 export interface InitializePaymentOptions {
   email: string;
@@ -193,17 +193,20 @@ export class PaymentService {
   /**
    * Verify incoming Paystack Webhook event signature
    * @param signature The 'x-paystack-signature' header value
-   * @param body The raw request payload body string/buffer
+   * @param rawBody The raw request bytes (req.rawBody)
    * @returns boolean indicating if the webhook is genuine
    */
-  verifyWebhookSignature(signature: string, body: unknown): boolean {
-    if (!signature || !this.secretKey) {
+  verifyWebhookSignature(
+    signature: string,
+    rawBody: Buffer | undefined,
+  ): boolean {
+    // Paystack signs the exact bytes it sent; re-serialising parsed JSON can differ.
+    if (!signature || !rawBody) {
       return false;
     }
 
-    const payload = typeof body === 'string' ? body : JSON.stringify(body);
     const hash = createHmac('sha512', this.secretKey)
-      .update(payload)
+      .update(rawBody)
       .digest('hex');
 
     const hashBuffer = Buffer.from(hash, 'hex');

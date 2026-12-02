@@ -10,6 +10,7 @@ import {
   Logger,
   Param,
   Query,
+  RawBodyRequest,
   Redirect,
   Req,
   UseGuards,
@@ -21,6 +22,7 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import type { Request } from 'express';
 import { CreditService } from './credit.service';
 import { PaymentService } from '../payment/payment.service';
 import { BuyCreditsDto } from './dto/buy-credits.dto';
@@ -83,9 +85,13 @@ export class CreditController {
   @ApiResponse({ status: 400, description: 'Invalid webhook signature.' })
   async handleWebhook(
     @Headers('x-paystack-signature') signature: string,
+    @Req() req: RawBodyRequest<Request>,
     @Body() body: any,
   ) {
-    const isValid = this.paymentService.verifyWebhookSignature(signature, body);
+    const isValid = this.paymentService.verifyWebhookSignature(
+      signature,
+      req.rawBody,
+    );
     if (!isValid) {
       throw new BadRequestException('Invalid Paystack webhook signature');
     }

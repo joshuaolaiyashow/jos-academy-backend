@@ -14,21 +14,27 @@ import {
   type WorkspaceRealm,
 } from './e2e-helpers';
 
+// What each reference was initialized for, so the fake verify reports the real charge.
+const chargedSubunits = new Map<string, number>();
+
 const fakePaystack: Pick<
   PaymentService,
   'initializePayment' | 'verifyPayment'
 > = {
-  initializePayment: async ({ reference }) =>
-    ({
+  initializePayment: async ({ reference, amount }) => {
+    chargedSubunits.set(reference ?? 'unknown', Math.round(amount * 100));
+    return {
       authorization_url: `https://paystack.test/${reference}`,
       access_code: 'access-code',
       reference: reference ?? 'unknown',
-    }) as Awaited<ReturnType<PaymentService['initializePayment']>>,
+    } as Awaited<ReturnType<PaymentService['initializePayment']>>;
+  },
   verifyPayment: async (reference) =>
     ({
       status: 'success',
       reference,
-      amount: 0,
+      amount: chargedSubunits.get(reference) ?? 0,
+      currency: 'USD',
       paid_at: new Date().toISOString(),
     }) as Awaited<ReturnType<PaymentService['verifyPayment']>>,
 };
