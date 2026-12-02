@@ -92,14 +92,12 @@ describe('Academy features (e2e)', () => {
     expect(lesson).not.toHaveProperty('videoUrl');
   });
 
-  it('lets admins and the course creator preview full lesson content', async () => {
-    for (const viewer of [admin, creator]) {
-      const response = await http()
-        .get(`/lessons/${lessonIds[0]}`)
-        .set(auth(viewer))
-        .expect(200);
-      expect(response.body).toMatchObject({ locked: false, content: 'Body' });
-    }
+  it('lets the course creator preview full lesson content', async () => {
+    const response = await http()
+      .get(`/lessons/${lessonIds[0]}`)
+      .set(auth(creator))
+      .expect(200);
+    expect(response.body).toMatchObject({ locked: false, content: 'Body' });
     const outsiderView = await http()
       .get(`/lessons/${lessonIds[0]}`)
       .set(auth(outsider))
@@ -910,13 +908,17 @@ describe('Academy features (e2e)', () => {
     });
   });
 
-  it('keeps admins able to read any session attendance', async () => {
+  it('refuses a local ADMIN JWT on the routes admins shared with creators', async () => {
     const session = await prisma.liveSession.findFirstOrThrow({
       where: { courseId },
     });
     await http()
       .get(`/live-sessions/${session.id}/attendance`)
       .set(auth(admin))
+      .expect(401);
+    await http()
+      .get(`/live-sessions/${session.id}/attendance`)
+      .set(auth(creator))
       .expect(200);
   });
 });

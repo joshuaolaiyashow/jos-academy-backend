@@ -38,10 +38,10 @@ export class LessonController {
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN, UserRole.INSTRUCTOR)
+  @Roles(UserRole.INSTRUCTOR)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
-    summary: 'Create a new lesson under a module (Admin or Instructor only)',
+    summary: 'Create a new lesson under a module (Instructor only)',
   })
   @ApiResponse({ status: 201, description: 'Lesson created successfully.' })
   @ApiResponse({ status: 400, description: 'Bad Request - Validation error.' })
@@ -96,10 +96,10 @@ export class LessonController {
 
   @Patch(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN, UserRole.INSTRUCTOR)
+  @Roles(UserRole.INSTRUCTOR)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
-    summary: "Update a lesson's own fields (course creator or Admin only)",
+    summary: "Update a lesson's own fields (course creator only)",
   })
   @ApiParam({ name: 'id', description: 'Lesson ID (UUID)' })
   @ApiResponse({ status: 200, description: 'Lesson updated successfully.' })
@@ -121,10 +121,10 @@ export class LessonController {
 
   @Delete(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN, UserRole.INSTRUCTOR)
+  @Roles(UserRole.INSTRUCTOR)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
-    summary: 'Delete a lesson (course creator while editable, or Admin)',
+    summary: 'Delete a lesson (course creator while editable)',
   })
   @ApiParam({ name: 'id', description: 'Lesson ID (UUID)' })
   @ApiResponse({ status: 200, description: 'Lesson deleted.' })

@@ -36,6 +36,8 @@ model User {
   bio                    String?
   credits                Int                          @default(0)
   isSuspended            Boolean                      @default(false)
+  /// Set when the account is deleted; it is anonymised once this passes unless reactivated first.
+  deletionScheduledAt    DateTime?
   // Marketing broadcasts from the JOS Workspace skip these users; service announcements may still include them.
   marketingOptOut        Boolean                      @default(false)
   marketingOptOutAt      DateTime?

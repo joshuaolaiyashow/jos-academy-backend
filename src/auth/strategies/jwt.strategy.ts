@@ -1,7 +1,9 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
+import { UserRole } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { STAFF_SIGN_IN_MESSAGE } from '../auth.constants';
 
 export interface JwtPayload {
   sub?: string;
@@ -50,6 +52,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
     if (!user) {
       throw new UnauthorizedException('User no longer exists');
+    }
+
+    // Staff sign in through JOS Workspace (Keycloak); a local ADMIN token is never honoured.
+    if (user.role === UserRole.ADMIN) {
+      throw new UnauthorizedException(STAFF_SIGN_IN_MESSAGE);
     }
 
     if (!user.isEmailVerified) {

@@ -33,6 +33,7 @@ import {
 } from './dto/workspace.dto';
 import { toAssessmentOptions, toOptionLabels } from './assessment-options';
 import { WorkspaceAuthGuard } from './workspace-auth.guard';
+import { AccountDeletionService } from '../profile/account-deletion.service';
 import { WorkspaceRecordsService } from './workspace-records.service';
 import { WORKSPACE_ADMIN_PATH } from './workspace.constants';
 import {
@@ -57,6 +58,8 @@ const toWorkspaceStudent = (student: AdminStudent) => ({
   enrolledProgramsCount: student.enrolledProgramsCount,
   completedProgramsCount: student.completedProgramsCount,
   isSuspended: student.status === 'suspended',
+  deletionScheduledAt: student.deletionScheduledAt,
+  isDeletionPending: student.deletionScheduledAt !== null,
   createdAt: student.personalInfo.dateJoined,
 });
 
@@ -80,6 +83,7 @@ export class WorkspaceController {
     private readonly onboarding: OnboardingService,
     private readonly audit: AuditService,
     private readonly records: WorkspaceRecordsService,
+    private readonly accountDeletion: AccountDeletionService,
   ) {}
 
   @Get('programs')
@@ -155,6 +159,17 @@ export class WorkspaceController {
     return {
       data: await this.admin.updateUserStatus(id, UserRole.USER, 'suspended'),
     };
+  }
+
+  @Patch('students/:id/delete')
+  @ApiOperation({
+    summary:
+      'Delete a student: locked now, anonymised after 30 days unless reactivated (payments are kept)',
+  })
+  async deleteStudent(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<WorkspaceRecord<unknown>> {
+    return { data: await this.accountDeletion.scheduleDeletion(id, undefined) };
   }
 
   @Patch('students/:id/reactivate')

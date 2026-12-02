@@ -1,15 +1,7 @@
-import {
-  BadRequestException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateBadgeDto, UpdateBadgeDto } from './dto/badge.dto';
 import {
-  Badge,
   BadgeTriggerType,
-  EnrollmentStatus,
   EnrollmentType,
   CreditTransactionType,
 } from '../generated/prisma/client';
@@ -27,120 +19,11 @@ export class BadgesService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  private requiresConfig(
-    triggerType: BadgeTriggerType,
-  ): keyof BadgeTriggerConfig | null {
-    switch (triggerType) {
-      case BadgeTriggerType.COURSE_COMPLETION:
-        return 'courseId';
-      case BadgeTriggerType.MODULE_COMPLETION:
-        return 'moduleId';
-      case BadgeTriggerType.COURSES_COMPLETED_MILESTONE:
-      case BadgeTriggerType.COURSES_PURCHASED_MILESTONE:
-      case BadgeTriggerType.MODULES_PURCHASED_MILESTONE:
-      case BadgeTriggerType.CREDIT_PURCHASES_MILESTONE:
-        return 'count';
-      default:
-        return null;
-    }
-  }
-
-  private buildTriggerConfig(
-    dto: CreateBadgeDto | UpdateBadgeDto,
-  ): BadgeTriggerConfig | undefined {
-    if (!dto.triggerType) return undefined;
-
-    const requiredField = this.requiresConfig(dto.triggerType);
-    if (!requiredField) return undefined;
-
-    const value = dto[requiredField];
-    if (value === undefined || value === null) {
-      throw new BadRequestException(
-        `"${requiredField}" is required for trigger type "${dto.triggerType}"`,
-      );
-    }
-
-    return { [requiredField]: value };
-  }
-
-  private async requireBadge(id: string): Promise<Badge> {
-    const badge = await this.prisma.badge.findUnique({ where: { id } });
-    if (!badge) {
-      throw new NotFoundException(`Badge with ID "${id}" not found`);
-    }
-    return badge;
-  }
-
   async listActiveBadges() {
     return this.prisma.badge.findMany({
       where: { isActive: true },
       orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
     });
-  }
-
-  async listAllBadges() {
-    return this.prisma.badge.findMany({
-      orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
-    });
-  }
-
-  async createBadge(dto: CreateBadgeDto) {
-    const triggerConfig = this.buildTriggerConfig(dto);
-    const order = dto.order ?? (await this.prisma.badge.count());
-
-    const badge = await this.prisma.badge.create({
-      data: {
-        name: dto.name,
-        description: dto.description,
-        icon: dto.icon,
-        triggerType: dto.triggerType,
-        triggerConfig,
-        order,
-        isActive: dto.isActive ?? true,
-      },
-    });
-
-    this.logger.log(`🏅 Badge created: ${badge.name} (${badge.triggerType})`);
-    return badge;
-  }
-
-  async updateBadge(id: string, dto: UpdateBadgeDto) {
-    const existing = await this.requireBadge(id);
-
-    const effectiveTriggerType = dto.triggerType ?? existing.triggerType;
-    const configFieldsChanged =
-      dto.triggerType !== undefined ||
-      dto.courseId !== undefined ||
-      dto.moduleId !== undefined ||
-      dto.count !== undefined;
-    const triggerConfig = configFieldsChanged
-      ? this.buildTriggerConfig({
-          ...dto,
-          triggerType: effectiveTriggerType,
-        })
-      : undefined;
-
-    const updated = await this.prisma.badge.update({
-      where: { id },
-      data: {
-        ...(dto.name !== undefined && { name: dto.name }),
-        ...(dto.description !== undefined && { description: dto.description }),
-        ...(dto.icon !== undefined && { icon: dto.icon }),
-        ...(dto.triggerType !== undefined && { triggerType: dto.triggerType }),
-        ...(triggerConfig !== undefined && { triggerConfig }),
-        ...(dto.order !== undefined && { order: dto.order }),
-        ...(dto.isActive !== undefined && { isActive: dto.isActive }),
-      },
-    });
-
-    this.logger.log(`✏️ Badge updated: ${updated.name} (${updated.id})`);
-    return updated;
-  }
-
-  async deleteBadge(id: string) {
-    await this.requireBadge(id);
-    await this.prisma.badge.delete({ where: { id } });
-    return { message: 'Badge deleted' };
   }
 
   async getMyBadges(userId: string) {
@@ -154,17 +37,6 @@ export class BadgesService {
       earnedAt: entry.earnedAt,
       ...entry.badge,
     }));
-  }
-
-  async awardBadge(badgeId: string, userId: string) {
-    await this.requireBadge(badgeId);
-
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) {
-      throw new NotFoundException(`User with ID "${userId}" not found`);
-    }
-
-    return this.grantBadge(userId, badgeId);
   }
 
   private async grantBadge(userId: string, badgeId: string) {

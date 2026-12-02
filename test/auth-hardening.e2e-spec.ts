@@ -4,6 +4,7 @@ import * as bcrypt from 'bcrypt';
 import request from 'supertest';
 import { App } from 'supertest/types';
 
+import { UserRole } from '../src/generated/prisma/client';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { createE2eApp } from './e2e-helpers';
 
@@ -146,5 +147,32 @@ describe('Refresh token hardening (e2e)', () => {
         where: { userId: user.id, revokedAt: null },
       }),
     ).toBe(0);
+  });
+
+  it('refuses to sign in an ADMIN account: staff use JOS Workspace', async () => {
+    const user = await createUser();
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { role: UserRole.ADMIN },
+    });
+
+    await http()
+      .post('/auth/sign-in')
+      .send({ email: user.email, password: PASSWORD })
+      .expect(403);
+    expect(
+      await prisma.refreshToken.count({ where: { userId: user.id } }),
+    ).toBe(0);
+  });
+
+  it('will not refresh a session into an ADMIN token', async () => {
+    const user = await createUser();
+    const { refreshToken } = await signIn(user.email);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { role: UserRole.ADMIN },
+    });
+
+    await refresh(refreshToken).expect(403);
   });
 });

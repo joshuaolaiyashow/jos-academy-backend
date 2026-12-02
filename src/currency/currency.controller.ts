@@ -15,7 +15,7 @@ export class CurrencyController {
   })
   @ApiResponse({
     status: 200,
-    schema: { example: { currency: 'NGN', usdRate: 1000 } },
+    schema: { example: { currency: 'NGN', usdRate: 1550 } },
   })
   async getLocalCurrency(
     @Query() query: LocalCurrencyQueryDto,

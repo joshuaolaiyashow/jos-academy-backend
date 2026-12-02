@@ -7,6 +7,7 @@ import { CreatorModule } from '../creator/creator.module';
 import { DiscountModule } from '../discount/discount.module';
 import { OnboardingModule } from '../onboarding/onboarding.module';
 import { PrismaModule } from '../prisma/prisma.module';
+import { ProfileModule } from '../profile/profile.module';
 import { WorkspaceAudiencesController } from './workspace-audiences.controller';
 import {
   WorkspaceAnalyticsController,
@@ -28,6 +29,7 @@ import { WorkspaceController } from './workspace.controller';
     DiscountModule,
     OnboardingModule,
     PrismaModule,
+    ProfileModule,
   ],
   controllers: [
     WorkspaceManifestController,

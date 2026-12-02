@@ -61,11 +61,11 @@ export class MediaController {
 
   @Post('upload-url')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN, UserRole.INSTRUCTOR)
+  @Roles(UserRole.INSTRUCTOR)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary:
-      'Get a presigned URL to upload a raw lesson video (Admin or Instructor)',
+      'Get a presigned URL to upload a raw lesson video (Instructor)',
   })
   @ApiResponse({
     status: 200,
@@ -82,37 +82,9 @@ export class MediaController {
     }
   }
 
-  @Post('review-feedback/upload-url')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN)
-  @ApiBearerAuth('JWT-auth')
-  @ApiOperation({
-    summary:
-      'Get a presigned URL for a review screenshot; pass the returned fileUrl in the review attachmentUrls',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Presigned upload URL and the public file URL.',
-  })
-  async getReviewFeedbackUploadUrl(@Body() dto: RequestCourseImageUploadDto) {
-    try {
-      return await this.mediaService.requestUploadUrl(
-        dto,
-        MEDIA_UPLOAD_PREFIXES.REVIEW_FEEDBACK,
-      );
-    } catch (error: any) {
-      this.logger.error(
-        `Failed to get review screenshot upload URL: ${error.message}`,
-      );
-      throw new InternalServerErrorException(
-        'Could not get an upload URL from the media service',
-      );
-    }
-  }
-
   @Post('course-images/upload-url')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN, UserRole.INSTRUCTOR)
+  @Roles(UserRole.INSTRUCTOR)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary:
@@ -138,11 +110,11 @@ export class MediaController {
 
   @Post('lessons/:lessonId/transcode')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN, UserRole.INSTRUCTOR)
+  @Roles(UserRole.INSTRUCTOR)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary:
-      "Submit a lesson's uploaded video for HLS transcoding (lesson's course creator or Admin)",
+      "Submit a lesson's uploaded video for HLS transcoding (lesson's course creator)",
   })
   @ApiParam({ name: 'lessonId', description: 'Lesson ID (UUID)' })
   @ApiResponse({ status: 202, description: 'Transcode job queued.' })
@@ -203,7 +175,7 @@ export class MediaController {
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary:
-      "Get a lesson's video transcode status (lesson's course creator or Admin)",
+      "Get a lesson's video transcode status (lesson's course creator)",
   })
   @ApiParam({ name: 'lessonId', description: 'Lesson ID (UUID)' })
   @ApiResponse({ status: 200, description: 'Transcode status.' })

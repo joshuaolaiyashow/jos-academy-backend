@@ -18,7 +18,7 @@ import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { ResendVerificationDto } from './dto/resend-verification.dto';
 import { generateReferralCode, requireEnv } from '../utils';
 import { UserRole, VerificationType } from '../generated/prisma/client';
-import { SELF_SIGNUP_ROLES } from './auth.constants';
+import { SELF_SIGNUP_ROLES, STAFF_SIGN_IN_MESSAGE } from './auth.constants';
 import { randomBytes, randomUUID, createHash } from 'crypto';
 import * as bcrypt from 'bcrypt';
 import {
@@ -67,6 +67,10 @@ export class AuthService {
     },
     clientType: ClientType,
   ) {
+    // Covers password sign-in, OAuth and refresh alike: staff use JOS Workspace.
+    if (user.role === UserRole.ADMIN) {
+      throw new ForbiddenException(STAFF_SIGN_IN_MESSAGE);
+    }
     const payload = { sub: user.id, email: user.email, role: user.role };
 
     const accessToken = await this.jwtService.signAsync(payload, {
@@ -295,6 +299,11 @@ export class AuthService {
         message: 'This account has been suspended. Contact support for help.',
         code: ACCOUNT_SUSPENDED_CODE,
       });
+    }
+
+    if (user.role === UserRole.ADMIN) {
+      await this.recordFailedSignIn('staff_account', user);
+      throw new ForbiddenException(STAFF_SIGN_IN_MESSAGE);
     }
 
     // 5. Generate JWT access + refresh token pair

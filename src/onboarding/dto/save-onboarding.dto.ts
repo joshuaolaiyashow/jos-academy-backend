@@ -20,6 +20,8 @@ import {
 } from '../../generated/prisma/client';
 
 const MAX_INTERESTS = 20;
+/** Onboarding asks for one learning interest. */
+const MAX_INTEREST_SELECTIONS = 1;
 const MAX_TEXT_LENGTH = 200;
 const MAX_ACADEMIC_DOCUMENTS = 20;
 const FILE_NAME_MAX_LENGTH = 255;
@@ -52,7 +54,7 @@ export class SaveOnboardingDto {
   @ApiPropertyOptional({ type: [String] })
   @IsOptional()
   @IsArray()
-  @ArrayMaxSize(MAX_INTERESTS)
+  @ArrayMaxSize(MAX_INTEREST_SELECTIONS)
   @IsString({ each: true })
   interests?: string[];
 

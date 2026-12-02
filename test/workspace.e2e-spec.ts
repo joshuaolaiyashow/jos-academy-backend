@@ -1,7 +1,4 @@
-import { createServer, type Server } from 'node:http';
-
 import { INestApplication } from '@nestjs/common';
-import { exportJWK, generateKeyPair, SignJWT, type KeyLike } from 'jose';
 import request from 'supertest';
 import { App } from 'supertest/types';
 
@@ -17,72 +14,48 @@ import {
   createE2eApp,
   seedCourse,
   seedUser,
+  STAFF_GRANTS,
+  startWorkspaceRealm,
+  WORKSPACE_SUB,
   type SeededUser,
+  type WorkspaceRealm,
 } from './e2e-helpers';
-
-const JWKS_PORT = 4792;
-const KEY_ID = 'test-key';
-const KEYCLOAK_SUB = '11111111-1111-4111-8111-111111111111';
-
-let privateKey: KeyLike;
-let jwksServer: Server;
-
-const asWorkspace = async (roles: string[], audience = 'academy-api') => ({
-  Authorization: `Bearer ${await new SignJWT({
-    resource_access: { 'academy-api': { roles } },
-  })
-    .setProtectedHeader({ alg: 'RS256', kid: KEY_ID })
-    .setSubject(KEYCLOAK_SUB)
-    .setIssuer(process.env.KEYCLOAK_ISSUER!)
-    .setAudience(audience)
-    .setExpirationTime('5m')
-    .sign(privateKey)}`,
-});
 
 describe('JOS Workspace contract (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
-  let admin: SeededUser;
+  let realm: WorkspaceRealm;
+  let asWorkspace: WorkspaceRealm['asWorkspace'];
+  let staff: Record<string, string>;
+  let localAdmin: SeededUser;
   let creator: SeededUser;
 
   const http = () => request(app.getHttpServer());
 
   beforeAll(async () => {
-    const keys = await generateKeyPair('RS256');
-    privateKey = keys.privateKey;
-    const jwks = JSON.stringify({
-      keys: [
-        {
-          ...(await exportJWK(keys.publicKey)),
-          kid: KEY_ID,
-          alg: 'RS256',
-          use: 'sig',
-        },
-      ],
-    });
-    jwksServer = createServer((_req, res) =>
-      res.writeHead(200, { 'Content-Type': 'application/json' }).end(jwks),
-    );
-    await new Promise<void>((resolve) =>
-      jwksServer.listen(JWKS_PORT, '127.0.0.1', resolve),
-    );
+    realm = await startWorkspaceRealm();
+    asWorkspace = realm.asWorkspace;
+    staff = await asWorkspace(STAFF_GRANTS);
     app = await createE2eApp();
     prisma = app.get(PrismaService);
     jest
       .spyOn(app.get(NotificationService), 'sendEmail')
       .mockResolvedValue({ data: null, error: null } as never);
-    admin = await seedUser(app, 'ws-admin', UserRole.ADMIN);
+    localAdmin = await seedUser(app, 'ws-admin', UserRole.ADMIN);
     creator = await seedUser(app, 'ws-creator', UserRole.INSTRUCTOR);
   });
 
   afterAll(async () => {
-    jwksServer.close();
+    realm.close();
     await app.close();
   });
 
   it('serves the manifest only to a workspace token', async () => {
     await http().get('/admin/workspace-manifest').expect(401);
-    await http().get('/admin/workspace-manifest').set(auth(admin)).expect(401);
+    await http()
+      .get('/admin/workspace-manifest')
+      .set(auth(localAdmin))
+      .expect(401);
     await http()
       .get('/admin/workspace-manifest')
       .set(await asWorkspace([], 'some-other-api'))
@@ -104,6 +77,7 @@ describe('JOS Workspace contract (e2e)', () => {
       res.body.audiences.map((a: { key: string; path: string }) => a.path),
     ).toEqual([
       '/workspace/audiences/students',
+      '/workspace/audiences/learners',
       '/workspace/audiences/instructors',
       '/workspace/audiences/signup-dropoffs',
     ]);
@@ -152,15 +126,19 @@ describe('JOS Workspace contract (e2e)', () => {
     const stored = await prisma.discountCampaign.findUniqueOrThrow({
       where: { id: res.body.data.id },
     });
-    expect(stored.createdById).toBe(KEYCLOAK_SUB);
+    expect(stored.createdById).toBe(WORKSPACE_SUB);
   });
 
-  it('keeps the workspace routes admin-only', async () => {
+  it('keeps the workspace routes to workspace tokens, refusing a local ADMIN JWT', async () => {
     await http().get('/workspace/admin/programs').expect(401);
     await http()
       .get('/workspace/admin/programs')
+      .set(auth(localAdmin))
+      .expect(401);
+    await http()
+      .get('/workspace/admin/programs')
       .set(auth(creator))
-      .expect(403);
+      .expect(401);
   });
 
   it('lists, reads and reviews programs in the contract shape', async () => {
@@ -177,24 +155,24 @@ describe('JOS Workspace contract (e2e)', () => {
       .get(
         `/workspace/admin/programs?page=1&limit=5&search=${encodeURIComponent(name)}`,
       )
-      .set(auth(admin))
+      .set(staff)
       .expect(200);
     expect(list.body.meta).toEqual({ total: 1, page: 1, limit: 5 });
     expect(list.body.data[0].id).toBe(course.id);
 
     const read = await http()
       .get(`/workspace/admin/programs/${course.id}`)
-      .set(auth(admin))
+      .set(staff)
       .expect(200);
     expect(read.body.data.id).toBe(course.id);
 
     await http()
       .patch(`/workspace/admin/programs/${course.id}/start-review`)
-      .set(auth(admin))
+      .set(staff)
       .expect(200);
     const reviewed = await http()
       .patch(`/workspace/admin/programs/${course.id}`)
-      .set(auth(admin))
+      .set(staff)
       .send({ status: 'REJECTED', rejectionReason: 'Module 1 has no audio.' })
       .expect(200);
     expect(reviewed.body.data.status).toBe(CourseStatus.REJECTED);
@@ -215,20 +193,20 @@ describe('JOS Workspace contract (e2e)', () => {
       .get(
         `/workspace/admin/programs?status=PENDING_REVIEW&targetLevel=Foundation&${search}`,
       )
-      .set(auth(admin))
+      .set(staff)
       .expect(200);
     expect(matching.body.data.map((row: { id: string }) => row.id)).toEqual([
       course.id,
     ]);
     const otherStatus = await http()
       .get(`/workspace/admin/programs?status=ACTIVE&${search}`)
-      .set(auth(admin))
+      .set(staff)
       .expect(200);
     expect(otherStatus.body.meta.total).toBe(0);
 
     const sorted = await http()
       .get('/workspace/admin/programs?sort=tuitionFee&order=desc&limit=100')
-      .set(auth(admin))
+      .set(staff)
       .expect(200);
     const fees = sorted.body.data.map(
       (row: { tuitionFee: number }) => row.tuitionFee,
@@ -236,11 +214,11 @@ describe('JOS Workspace contract (e2e)', () => {
     expect(fees).toEqual([...fees].sort((a, b) => b - a));
     await http()
       .get('/workspace/admin/programs?sort=rating')
-      .set(auth(admin))
+      .set(staff)
       .expect(400);
     await http()
       .get('/workspace/admin/programs?status=LIVE')
-      .set(auth(admin))
+      .set(staff)
       .expect(400);
 
     const counts = await http()
@@ -258,7 +236,7 @@ describe('JOS Workspace contract (e2e)', () => {
     const code = `WS${Date.now()}`;
     const created = await http()
       .post('/workspace/admin/campaigns')
-      .set(auth(admin))
+      .set(staff)
       .send({
         name: 'Workspace launch',
         code,
@@ -275,7 +253,7 @@ describe('JOS Workspace contract (e2e)', () => {
       .get(
         `/workspace/admin/campaigns?page=1&limit=10&search=${code.toLowerCase()}`,
       )
-      .set(auth(admin))
+      .set(staff)
       .expect(200);
     expect(list.body.meta.total).toBe(1);
     expect(list.body.data[0].code).toBe(code);
@@ -286,13 +264,13 @@ describe('JOS Workspace contract (e2e)', () => {
     ] as const) {
       const filtered = await http()
         .get(`/workspace/admin/campaigns?isActive=${isActive}&search=${code}`)
-        .set(auth(admin))
+        .set(staff)
         .expect(200);
       expect(filtered.body.meta.total).toBe(total);
     }
     const byStart = await http()
       .get('/workspace/admin/campaigns?sort=startsAt&order=desc&limit=100')
-      .set(auth(admin))
+      .set(staff)
       .expect(200);
     const starts = byStart.body.data.map((row: { startsAt: string }) =>
       Date.parse(row.startsAt),
@@ -301,7 +279,7 @@ describe('JOS Workspace contract (e2e)', () => {
 
     const read = await http()
       .get(`/workspace/admin/campaigns/${created.body.data.id}`)
-      .set(auth(admin))
+      .set(staff)
       .expect(200);
     expect(read.body.data.redemptionCount).toBe(0);
   });
@@ -372,7 +350,7 @@ describe('JOS Workspace contract (e2e)', () => {
     const student = await seedUser(app, 'ws-student', UserRole.USER);
     await http()
       .patch(`/workspace/admin/students/${student.id}/suspend`)
-      .set(auth(admin))
+      .set(staff)
       .expect(200);
     const stored = await prisma.user.findUniqueOrThrow({
       where: { id: student.id },
@@ -387,13 +365,13 @@ describe('JOS Workspace contract (e2e)', () => {
         .get(
           `/workspace/admin/students?isSuspended=${isSuspended}&search=${encodeURIComponent(student.email)}`,
         )
-        .set(auth(admin))
+        .set(staff)
         .expect(200);
       expect(filtered.body.meta.total).toBe(total);
     }
     await http()
       .get('/workspace/admin/students?isSuspended=maybe')
-      .set(auth(admin))
+      .set(staff)
       .expect(400);
   });
 
@@ -402,7 +380,7 @@ describe('JOS Workspace contract (e2e)', () => {
       .get(
         `/workspace/admin/creators?isSuspended=false&search=${encodeURIComponent(creator.email)}`,
       )
-      .set(auth(admin))
+      .set(staff)
       .expect(200);
     expect(active.body.data.map((row: { id: string }) => row.id)).toEqual([
       creator.id,
@@ -411,7 +389,7 @@ describe('JOS Workspace contract (e2e)', () => {
       .get(
         `/workspace/admin/creators?isSuspended=true&search=${encodeURIComponent(creator.email)}`,
       )
-      .set(auth(admin))
+      .set(staff)
       .expect(200);
     expect(suspended.body.meta.total).toBe(0);
   });
@@ -419,13 +397,13 @@ describe('JOS Workspace contract (e2e)', () => {
   it('accepts the workspace search param on the audit log and answers errors as { message, code }', async () => {
     const audit = await http()
       .get('/workspace/admin/audit-log?page=1&limit=2&search=anything')
-      .set(auth(admin))
+      .set(staff)
       .expect(200);
     expect(audit.body.meta).toMatchObject({ page: 1, limit: 2 });
 
     const missing = await http()
       .get('/workspace/admin/assessment/00000000-0000-4000-8000-000000000000')
-      .set(auth(admin))
+      .set(staff)
       .expect(404);
     expect(missing.body).toEqual({
       message: 'Question not found',
@@ -512,7 +490,7 @@ describe('JOS Workspace contract (e2e)', () => {
       await http().get('/workspace/audiences/students').expect(401);
       await http()
         .get('/workspace/audiences/students')
-        .set(auth(admin))
+        .set(auth(localAdmin))
         .expect(401);
       const denied = await http()
         .get('/workspace/audiences/instructors')

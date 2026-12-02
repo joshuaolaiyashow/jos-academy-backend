@@ -161,42 +161,6 @@ export class DiscountService {
     }
   }
 
-  /** Replaces a campaign's full invite list; an empty list reopens the code to anyone. */
-  async setInvitees(campaignId: string, userIds: string[]): Promise<void> {
-    const campaign = await this.prisma.discountCampaign.findUnique({
-      where: { id: campaignId },
-      select: { id: true },
-    });
-    if (!campaign) {
-      throw new NotFoundException(`Campaign with ID "${campaignId}" not found`);
-    }
-    const uniqueUserIds = [...new Set(userIds)];
-    if (uniqueUserIds.length > 0) {
-      await this.assertUsersExist(uniqueUserIds);
-    }
-
-    await this.prisma.$transaction([
-      this.prisma.discountCampaignInvite.deleteMany({ where: { campaignId } }),
-      ...(uniqueUserIds.length > 0
-        ? [
-            this.prisma.discountCampaignInvite.createMany({
-              data: uniqueUserIds.map((userId) => ({ campaignId, userId })),
-            }),
-          ]
-        : []),
-      this.prisma.discountCampaign.update({
-        where: { id: campaignId },
-        data: { isInviteOnly: uniqueUserIds.length > 0 },
-      }),
-    ]);
-    await this.audit.record({
-      action: AUDIT_ACTIONS.DISCOUNT_CAMPAIGN_INVITEES_UPDATED,
-      targetType: AUDIT_TARGETS.DISCOUNT_CAMPAIGN,
-      targetId: campaignId,
-      metadata: { inviteeCount: uniqueUserIds.length },
-    });
-  }
-
   async recordRedemption(
     client: DbClient,
     params: {
