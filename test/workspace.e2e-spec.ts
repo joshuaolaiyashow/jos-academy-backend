@@ -77,6 +77,7 @@ describe('JOS Workspace contract (e2e)', () => {
       res.body.audiences.map((a: { key: string; path: string }) => a.path),
     ).toEqual([
       '/workspace/audiences/students',
+      '/workspace/audiences/learners',
       '/workspace/audiences/instructors',
       '/workspace/audiences/signup-dropoffs',
     ]);

@@ -18,6 +18,7 @@ export const AUDIT_ACTIONS = {
   MODULE_LESSON_PLAN_CHANGED: 'module.lesson_plan_changed',
   LESSON_DELETED: 'lesson.deleted',
   USER_STATUS_CHANGED: 'user.status_changed',
+  USER_DELETION_SCHEDULED: 'user.deletion_scheduled',
   USER_ACCOUNT_DELETED: 'user.account_deleted',
   CREATOR_CREATED: 'creator.created',
   DISCOUNT_CAMPAIGN_CREATED: 'discount_campaign.created',

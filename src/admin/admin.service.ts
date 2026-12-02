@@ -40,6 +40,7 @@ const ADMIN_STUDENT_SELECT = {
   bio: true,
   credits: true,
   isSuspended: true,
+  deletionScheduledAt: true,
   createdAt: true,
   enrollments: {
     select: {
@@ -129,6 +130,7 @@ export class AdminService {
     bio: string | null;
     credits: number;
     isSuspended: boolean;
+    deletionScheduledAt: Date | null;
     createdAt: Date;
     enrollments: {
       id: string;
@@ -210,6 +212,7 @@ export class AdminService {
       ).length,
       creditBalance: user.credits,
       status: user.isSuspended ? 'suspended' : 'active',
+      deletionScheduledAt: user.deletionScheduledAt,
       overview: {
         activeProgramsCount: user.enrollments.filter(
           (enrollment) => enrollment.status === EnrollmentStatus.ACTIVE,
@@ -577,7 +580,11 @@ export class AdminService {
 
     const updated = await this.prisma.user.update({
       where: { id },
-      data: { isSuspended: status === 'suspended' },
+      // Reactivating also cancels a pending deletion: it is how an admin restores a deleted account.
+      data:
+        status === 'suspended'
+          ? { isSuspended: true }
+          : { isSuspended: false, deletionScheduledAt: null },
     });
 
     await this.audit.record({

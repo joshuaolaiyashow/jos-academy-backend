@@ -9,6 +9,7 @@ import {
   UserRole,
 } from '../src/generated/prisma/client';
 import { NotificationService } from '../src/notification/notification.service';
+import { AccountDeletionService } from '../src/profile/account-deletion.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import {
   authHeader as auth,
@@ -259,7 +260,7 @@ describe('Referrals, email preferences and account deletion (e2e)', () => {
         .expect(403);
     });
 
-    it('anonymises the account, keeps its payments, and blocks sign-in', async () => {
+    it('locks the account now, anonymises it after 30 days, and keeps its payments', async () => {
       const learner = await seedUser(app, 'delete-me', UserRole.USER);
       await prisma.payment.create({
         data: {
@@ -277,6 +278,26 @@ describe('Referrals, email preferences and account deletion (e2e)', () => {
         .send({ confirmEmail: learner.email.toUpperCase() })
         .expect(200);
 
+      // Grace period: locked and signed out, but nothing erased yet.
+      const locked = await prisma.user.findUniqueOrThrow({
+        where: { id: learner.id },
+      });
+      expect(locked).toMatchObject({ isSuspended: true, email: learner.email });
+      expect(locked.deletionScheduledAt!.getTime()).toBeGreaterThan(
+        Date.now() + 29 * 24 * 60 * 60 * 1000,
+      );
+      await http()
+        .post('/auth/sign-in')
+        .send({ email: learner.email, password: PASSWORD })
+        .expect(401);
+
+      // 30 days later the purge job anonymises it.
+      await prisma.user.update({
+        where: { id: learner.id },
+        data: { deletionScheduledAt: new Date(Date.now() - 1000) },
+      });
+      await app.get(AccountDeletionService).purgeDueAccounts();
+
       const row = await prisma.user.findUniqueOrThrow({
         where: { id: learner.id },
       });
@@ -285,16 +306,12 @@ describe('Referrals, email preferences and account deletion (e2e)', () => {
         isSuspended: true,
         avatarUrl: null,
         referralCode: null,
+        deletionScheduledAt: null,
       });
       expect(row.email).not.toBe(learner.email);
       expect(
         await prisma.payment.count({ where: { userId: learner.id } }),
       ).toBe(1);
-
-      await http()
-        .post('/auth/sign-in')
-        .send({ email: learner.email, password: PASSWORD })
-        .expect(401);
     });
   });
 });

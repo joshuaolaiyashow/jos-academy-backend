@@ -26,17 +26,20 @@
             {
               "value": "DRAFT",
               "label": "Draft",
-              "tone": "neutral"
+              "tone": "neutral",
+              "pickable": false
             },
             {
               "value": "PENDING_REVIEW",
               "label": "Pending review",
-              "tone": "warning"
+              "tone": "warning",
+              "pickable": false
             },
             {
               "value": "IN_REVIEW",
               "label": "In review",
-              "tone": "info"
+              "tone": "info",
+              "pickable": false
             },
             {
               "value": "ACTIVE",
@@ -286,6 +289,18 @@
           }
         },
         {
+          "name": "deletionScheduledAt",
+          "label": "Deletes on",
+          "type": "datetime",
+          "readOnly": true
+        },
+        {
+          "name": "isDeletionPending",
+          "label": "Deletion pending",
+          "type": "boolean",
+          "readOnly": true
+        },
+        {
           "name": "bio",
           "label": "Bio",
           "type": "textarea",
@@ -333,6 +348,19 @@
           "showWhen": {
             "field": "isSuspended",
             "values": ["true"]
+          }
+        },
+        {
+          "key": "delete",
+          "label": "Delete",
+          "method": "PATCH",
+          "path": "/workspace/admin/students/:id/delete",
+          "confirm": "Delete this student? They are signed out now and their personal data is erased in 30 days. Payments and enrollments are kept. Reactivate before then to restore the account.",
+          "showWhen": {
+            "field": "isDeletionPending",
+            "values": [
+              "false"
+            ]
           }
         }
       ],
