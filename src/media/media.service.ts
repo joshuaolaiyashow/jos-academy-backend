@@ -29,7 +29,6 @@ interface SubmitTranscodeJobParams {
 export const MEDIA_UPLOAD_PREFIXES = {
   LESSON_VIDEOS: 'academy/lessons/uploads',
   COURSE_IMAGES: 'academy/courses/images',
-  REVIEW_FEEDBACK: 'academy/courses/review-feedback',
 } as const;
 
 @Injectable()

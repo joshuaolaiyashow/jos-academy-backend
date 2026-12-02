@@ -46,10 +46,10 @@ export class LiveSessionController {
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN, UserRole.INSTRUCTOR)
+  @Roles(UserRole.INSTRUCTOR)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
-    summary: 'Schedule a new live session (Admin/Instructor only)',
+    summary: 'Schedule a new live session (Instructor only)',
   })
   @ApiResponse({
     status: 201,
@@ -65,7 +65,7 @@ export class LiveSessionController {
   })
   @ApiResponse({
     status: 403,
-    description: 'Forbidden - Only Admin/Instructor roles allowed.',
+    description: 'Forbidden - Only the Instructor role is allowed.',
   })
   @ApiResponse({
     status: 404,
@@ -180,7 +180,7 @@ export class LiveSessionController {
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary:
-      'Get a live session by ID, including full attendance list (creator or Admin only)',
+      'Get a live session by ID, including full attendance list (creator only)',
   })
   @ApiParam({ name: 'id', description: 'Live session ID (UUID)' })
   @ApiResponse({ status: 200, description: 'Live session details.' })
@@ -197,11 +197,11 @@ export class LiveSessionController {
 
   @Patch(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN, UserRole.INSTRUCTOR)
+  @Roles(UserRole.INSTRUCTOR)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary:
-      "Reschedule a session that hasn't started, or set its recording link (creator or Admin only)",
+      "Reschedule a session that hasn't started, or set its recording link (creator only)",
   })
   @ApiParam({ name: 'id', description: 'Live session ID (UUID)' })
   @ApiResponse({ status: 200, description: 'Live session updated.' })
@@ -216,11 +216,11 @@ export class LiveSessionController {
 
   @Delete(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN, UserRole.INSTRUCTOR)
+  @Roles(UserRole.INSTRUCTOR)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary:
-      'Delete a session scheduled by mistake — only if it never ran and nobody registered (creator or Admin only)',
+      'Delete a session scheduled by mistake — only if it never ran and nobody registered (creator only)',
   })
   @ApiParam({ name: 'id', description: 'Live session ID (UUID)' })
   @ApiResponse({ status: 200, description: 'Deleted.' })
@@ -261,10 +261,10 @@ export class LiveSessionController {
 
   @Patch(':id/status')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN, UserRole.INSTRUCTOR)
+  @Roles(UserRole.INSTRUCTOR)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
-    summary: 'Update a live session status (creator or Admin only)',
+    summary: 'Update a live session status (creator only)',
   })
   @ApiParam({ name: 'id', description: 'Live session ID (UUID)' })
   @ApiResponse({
@@ -316,11 +316,10 @@ export class LiveSessionController {
 
   @Post(':id/attendance')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN, UserRole.INSTRUCTOR)
+  @Roles(UserRole.INSTRUCTOR)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
-    summary:
-      "Mark a learner's attendance for a session (creator or Admin only)",
+    summary: "Mark a learner's attendance for a session (creator only)",
   })
   @ApiParam({ name: 'id', description: 'Live session ID (UUID)' })
   @ApiResponse({ status: 201, description: 'Attendance marked successfully.' })
@@ -347,11 +346,10 @@ export class LiveSessionController {
 
   @Get(':id/attendance')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN, UserRole.INSTRUCTOR)
+  @Roles(UserRole.INSTRUCTOR)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
-    summary:
-      'Get the full attendance list for a session (creator or Admin only)',
+    summary: 'Get the full attendance list for a session (creator only)',
   })
   @ApiParam({ name: 'id', description: 'Live session ID (UUID)' })
   @ApiResponse({

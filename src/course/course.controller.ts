@@ -40,7 +40,7 @@ export class CourseController {
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN, UserRole.INSTRUCTOR)
+  @Roles(UserRole.INSTRUCTOR)
   @UseInterceptors(
     FileInterceptor('heroImage', {
       limits: {
@@ -51,7 +51,7 @@ export class CourseController {
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary:
-      'Create a new course with optional hero image file upload and category (Admin or Instructor)',
+      'Create a new course with optional hero image file upload and category (Instructor)',
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -117,7 +117,7 @@ export class CourseController {
 
   @Post(':id/submit-for-review')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN, UserRole.INSTRUCTOR)
+  @Roles(UserRole.INSTRUCTOR)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary:
@@ -133,7 +133,7 @@ export class CourseController {
 
   @Post(':id/withdraw-from-review')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN, UserRole.INSTRUCTOR)
+  @Roles(UserRole.INSTRUCTOR)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary:
@@ -149,7 +149,7 @@ export class CourseController {
 
   @Patch(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN, UserRole.INSTRUCTOR)
+  @Roles(UserRole.INSTRUCTOR)
   @UseInterceptors(
     FileInterceptor('heroImage', {
       limits: { fileSize: 50 * 1024 * 1024 },
@@ -157,7 +157,7 @@ export class CourseController {
   )
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
-    summary: "Update a course's own fields (creator or Admin only)",
+    summary: "Update a course's own fields (creator only)",
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody({ type: UpdateCourseDto })

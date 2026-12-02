@@ -20,7 +20,7 @@ import { ListNotificationsQueryDto } from '../notification/dto/list-notification
 @ApiTags('Creator Dashboard')
 @Controller('creator-dashboard')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(UserRole.INSTRUCTOR, UserRole.ADMIN)
+@Roles(UserRole.INSTRUCTOR)
 @ApiBearerAuth('JWT-auth')
 export class CreatorDashboardController {
   constructor(

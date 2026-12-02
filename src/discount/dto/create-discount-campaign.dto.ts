@@ -100,15 +100,3 @@ export class UpdateDiscountCampaignDto extends PartialType(
   @IsBoolean()
   isActive?: boolean;
 }
-
-export class SetCampaignInviteesDto {
-  @ApiProperty({
-    description:
-      'Replaces the full invitee list. Send an empty array to open the code to anyone.',
-    type: [String],
-  })
-  @IsUUID('4', { each: true })
-  @ArrayUnique()
-  @ArrayMaxSize(MAX_CAMPAIGN_INVITEES)
-  userIds: string[];
-}

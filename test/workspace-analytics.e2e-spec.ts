@@ -14,7 +14,10 @@ import {
   createE2eApp,
   seedCourse,
   seedUser,
+  STAFF_GRANTS,
+  startWorkspaceRealm,
   type SeededUser,
+  type WorkspaceRealm,
 } from './e2e-helpers';
 
 type Stat = { value: number; previous?: number };
@@ -32,7 +35,8 @@ const zeroes = (points: Record<string, number>) =>
 describe('JOS Workspace Overview charts (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
-  let admin: SeededUser;
+  let realm: WorkspaceRealm;
+  let staff: Record<string, string>;
   let student: SeededUser;
   let before: Record<string, unknown>;
   let c1Name: string;
@@ -46,7 +50,7 @@ describe('JOS Workspace Overview charts (e2e)', () => {
     const res = await http()
       .get(`${BASE}/${key}`)
       .query(query)
-      .set(auth(admin))
+      .set(staff)
       .expect(200);
     return (res.body as { data: T }).data;
   };
@@ -56,9 +60,10 @@ describe('JOS Workspace Overview charts (e2e)', () => {
   });
 
   beforeAll(async () => {
+    realm = await startWorkspaceRealm();
+    staff = await realm.asWorkspace(STAFF_GRANTS);
     app = await createE2eApp();
     prisma = app.get(PrismaService);
-    admin = await seedUser(app, 'analytics-admin', UserRole.ADMIN);
     student = await seedUser(app, 'analytics-student', UserRole.USER);
     before = await totals();
 
@@ -213,6 +218,7 @@ describe('JOS Workspace Overview charts (e2e)', () => {
   });
 
   afterAll(async () => {
+    realm.close();
     await app.close();
   });
 
@@ -245,7 +251,7 @@ describe('JOS Workspace Overview charts (e2e)', () => {
 
   it('moves the all-time totals by what was seeded', async () => {
     const after = await totals();
-    // s1, s2, s3; the admin and instructor are not students.
+    // s1, s2, s3; the instructor is not a student.
     expect(after.students).toBe((before.students as number) + 3);
     const count = (statuses: unknown, label: string): number =>
       (statuses as { label: string; value: number }[]).find(
@@ -292,7 +298,7 @@ describe('JOS Workspace Overview charts (e2e)', () => {
       http()
         .get(PEOPLE)
         .query({ ...WEEK, ...query })
-        .set(auth(admin));
+        .set(staff);
     const totalOf = async (query: object): Promise<number> =>
       ((await people(query).expect(200)).body as { meta: { total: number } })
         .meta.total;
@@ -332,17 +338,17 @@ describe('JOS Workspace Overview charts (e2e)', () => {
     await http()
       .get(`${BASE}/revenue`)
       .query({ ...WEEK, from: '2020-03-09' })
-      .set(auth(admin))
+      .set(staff)
       .expect(400);
     await http()
       .get(`${BASE}/revenue`)
       .query({ ...WEEK, interval: 'week' })
-      .set(auth(admin))
+      .set(staff)
       .expect(400);
     await http()
       .get(`${BASE}/revenue`)
       .query({ ...WEEK, from: 'yesterday' })
-      .set(auth(admin))
+      .set(staff)
       .expect(400);
   });
 
@@ -351,6 +357,6 @@ describe('JOS Workspace Overview charts (e2e)', () => {
       .get(`${BASE}/revenue`)
       .query(WEEK)
       .set(auth(student))
-      .expect(403);
+      .expect(401);
   });
 });

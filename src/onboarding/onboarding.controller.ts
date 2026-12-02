@@ -1,10 +1,7 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
-  Param,
-  Patch,
   Post,
   Put,
   Req,
@@ -24,14 +21,7 @@ import {
 import { ACADEMIC_DOCUMENT_MAX_BYTES } from './academic-document';
 import { OnboardingService } from './onboarding.service';
 import { SaveOnboardingDto } from './dto/save-onboarding.dto';
-import {
-  CreateAssessmentQuestionDto,
-  UpdateAssessmentQuestionDto,
-} from './dto/assessment-question.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
-import { Roles } from '../auth/decorators/roles.decorator';
-import { UserRole } from '../generated/prisma/client';
 
 @ApiTags('Onboarding')
 @ApiBearerAuth('JWT-auth')
@@ -85,44 +75,5 @@ export class OnboardingController {
   @ApiOperation({ summary: 'The onboarding quiz questions set by the admin' })
   listQuestions() {
     return this.onboardingService.listActiveQuestions();
-  }
-
-  @Get('admin/questions')
-  @UseGuards(RolesGuard)
-  @Roles(UserRole.ADMIN)
-  @ApiOperation({
-    summary: 'Admin: all quiz questions, including inactive ones',
-  })
-  listAllQuestions() {
-    return this.onboardingService.listAllQuestions();
-  }
-
-  @Post('admin/questions')
-  @UseGuards(RolesGuard)
-  @Roles(UserRole.ADMIN)
-  @ApiOperation({ summary: 'Admin: add a quiz question' })
-  createQuestion(@Body() dto: CreateAssessmentQuestionDto) {
-    return this.onboardingService.createQuestion(dto);
-  }
-
-  @Patch('admin/questions/:id')
-  @UseGuards(RolesGuard)
-  @Roles(UserRole.ADMIN)
-  @ApiOperation({
-    summary: 'Admin: edit, reorder or deactivate a quiz question',
-  })
-  updateQuestion(
-    @Param('id') id: string,
-    @Body() dto: UpdateAssessmentQuestionDto,
-  ) {
-    return this.onboardingService.updateQuestion(id, dto);
-  }
-
-  @Delete('admin/questions/:id')
-  @UseGuards(RolesGuard)
-  @Roles(UserRole.ADMIN)
-  @ApiOperation({ summary: 'Admin: delete a quiz question' })
-  deleteQuestion(@Param('id') id: string) {
-    return this.onboardingService.deleteQuestion(id);
   }
 }

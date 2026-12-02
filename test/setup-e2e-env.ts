@@ -15,8 +15,8 @@ process.env.DATABASE_URL = testDatabaseUrl;
 process.env.DATABASE_SSL = 'false';
 process.env.JWT_SECRET = 'e2e-access-secret';
 process.env.JWT_REFRESH_SECRET = 'e2e-refresh-secret';
-// test/workspace.e2e-spec.ts serves this realm's signing keys itself.
-process.env.KEYCLOAK_ISSUER = 'http://127.0.0.1:4792/realms/test';
+// startWorkspaceRealm (e2e-helpers) serves this realm's signing keys and sets KEYCLOAK_JWKS_URL.
+process.env.KEYCLOAK_ISSUER = 'http://127.0.0.1/realms/test';
 process.env.KEYCLOAK_AUDIENCE = 'academy-api';
 delete process.env.KEYCLOAK_JWKS_URL;
 process.env.RESEND_API_KEY = 're_e2e_placeholder';
