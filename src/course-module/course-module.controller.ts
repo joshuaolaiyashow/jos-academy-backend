@@ -36,7 +36,7 @@ const LOCKED_RESPONSE = {
 @ApiTags('Modules')
 @Controller()
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(UserRole.INSTRUCTOR, UserRole.ADMIN)
+@Roles(UserRole.INSTRUCTOR)
 @ApiBearerAuth('JWT-auth')
 export class CourseModuleController {
   constructor(private readonly courseModules: CourseModuleService) {}

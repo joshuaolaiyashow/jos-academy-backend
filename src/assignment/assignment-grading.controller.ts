@@ -19,7 +19,7 @@ import { GradeSubmissionDto } from './dto/grade-submission.dto';
 @ApiTags('Assignments')
 @Controller('assignment-submissions')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(UserRole.INSTRUCTOR, UserRole.ADMIN)
+@Roles(UserRole.INSTRUCTOR)
 @ApiBearerAuth('JWT-auth')
 export class AssignmentGradingController {
   constructor(private readonly submissions: AssignmentSubmissionService) {}

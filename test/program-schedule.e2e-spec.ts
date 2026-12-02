@@ -10,7 +10,10 @@ import {
   createE2eApp,
   seedCourse,
   seedUser,
+  STAFF_GRANTS,
+  startWorkspaceRealm,
   type SeededUser,
+  type WorkspaceRealm,
 } from './e2e-helpers';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -19,6 +22,8 @@ const fromNow = (days: number) => new Date(Date.now() + days * DAY_MS);
 describe('Programs run as cohorts (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
+  let realm: WorkspaceRealm;
+  let staff: Record<string, string>;
   let admin: SeededUser;
   let creator: SeededUser;
 
@@ -55,6 +60,8 @@ describe('Programs run as cohorts (e2e)', () => {
       .send({ courseId, type: 'FULL_COURSE' });
 
   beforeAll(async () => {
+    realm = await startWorkspaceRealm();
+    staff = await realm.asWorkspace(STAFF_GRANTS);
     app = await createE2eApp();
     prisma = app.get(PrismaService);
     jest
@@ -65,6 +72,7 @@ describe('Programs run as cohorts (e2e)', () => {
   });
 
   afterAll(async () => {
+    realm.close();
     await app.close();
   });
 
@@ -99,7 +107,7 @@ describe('Programs run as cohorts (e2e)', () => {
       expect(response.body.message).toContain('at least 7 days');
     });
 
-    it('submits, is reviewed on the full page, and goes live', async () => {
+    it('submits, is reviewed in the workspace, and goes live', async () => {
       const { id } = await seedCourse(app, creator.id, 1, CourseStatus.DRAFT);
       await schedule(id, { starts: 14, closes: 21, ends: 60 });
       await http()
@@ -112,24 +120,13 @@ describe('Programs run as cohorts (e2e)', () => {
       });
       expect(notification?.link).toBe(`/admin/programs/${id}/review`);
 
-      const review = await http()
-        .get(`/admin/programs/${id}/review`)
-        .set(auth(admin))
-        .expect(200);
-      expect(review.body.modules[0].lessons).toHaveLength(1);
-      expect(review.body.startsAt).toEqual(expect.any(String));
       await http()
-        .get(`/admin/programs/${id}/review`)
-        .set(auth(creator))
-        .expect(403);
-
-      await http()
-        .patch(`/admin/programs/${id}/start-review`)
-        .set(auth(admin))
+        .patch(`/workspace/admin/programs/${id}/start-review`)
+        .set(staff)
         .expect(200);
       await http()
-        .patch(`/admin/programs/${id}/review`)
-        .set(auth(admin))
+        .patch(`/workspace/admin/programs/${id}`)
+        .set(staff)
         .send({ status: 'ACTIVE' })
         .expect(200);
       const course = await prisma.course.findUniqueOrThrow({ where: { id } });

@@ -15,7 +15,7 @@ import type { AuthenticatedRequest } from '../auth/types/authenticated-request';
 @ApiTags('Creator Dashboard')
 @Controller('creator-dashboard/discussions')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(UserRole.INSTRUCTOR, UserRole.ADMIN)
+@Roles(UserRole.INSTRUCTOR)
 @ApiBearerAuth('JWT-auth')
 export class CreatorDiscussionController {
   constructor(private readonly discussionService: DiscussionService) {}

@@ -15,7 +15,10 @@ import {
   createE2eApp,
   seedCourse,
   seedUser,
+  STAFF_GRANTS,
+  startWorkspaceRealm,
   type SeededUser,
+  type WorkspaceRealm,
 } from './e2e-helpers';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -30,7 +33,8 @@ const noteLesson = (moduleId: string, title: string) => ({
 describe('Program editing and the review lock (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
-  let admin: SeededUser;
+  let realm: WorkspaceRealm;
+  let staff: Record<string, string>;
   let creator: SeededUser;
   let otherCreator: SeededUser;
 
@@ -47,17 +51,19 @@ describe('Program editing and the review lock (e2e)', () => {
   };
 
   beforeAll(async () => {
+    realm = await startWorkspaceRealm();
+    staff = await realm.asWorkspace(STAFF_GRANTS);
     app = await createE2eApp();
     prisma = app.get(PrismaService);
     jest
       .spyOn(app.get(NotificationService), 'sendEmail')
       .mockResolvedValue({ data: null, error: null } as never);
-    admin = await seedUser(app, 'edit-admin', UserRole.ADMIN);
     creator = await seedUser(app, 'edit-creator', UserRole.INSTRUCTOR);
     otherCreator = await seedUser(app, 'edit-other', UserRole.INSTRUCTOR);
   });
 
   afterAll(async () => {
+    realm.close();
     await app.close();
   });
 
@@ -276,22 +282,22 @@ describe('Program editing and the review lock (e2e)', () => {
 
     it('will not approve a program whose review has not started', async () => {
       await http()
-        .patch(`/admin/programs/${courseId}/review`)
-        .set(auth(admin))
+        .patch(`/workspace/admin/programs/${courseId}`)
+        .set(staff)
         .send({ status: 'ACTIVE' })
         .expect(400);
     });
 
-    it('only lets admins start a review', async () => {
+    it('only lets workspace staff start a review', async () => {
       await http()
-        .patch(`/admin/programs/${courseId}/start-review`)
+        .patch(`/workspace/admin/programs/${courseId}/start-review`)
         .set(auth(creator))
-        .expect(403);
+        .expect(401);
       const response = await http()
-        .patch(`/admin/programs/${courseId}/start-review`)
-        .set(auth(admin))
+        .patch(`/workspace/admin/programs/${courseId}/start-review`)
+        .set(staff)
         .expect(200);
-      expect(response.body.status).toBe(CourseStatus.IN_REVIEW);
+      expect(response.body.data.status).toBe(CourseStatus.IN_REVIEW);
 
       const notification = await prisma.notification.findFirst({
         where: { userId: creator.id, type: 'program-review' },
@@ -302,8 +308,8 @@ describe('Program editing and the review lock (e2e)', () => {
 
     it('refuses to start a review twice', async () => {
       await http()
-        .patch(`/admin/programs/${courseId}/start-review`)
-        .set(auth(admin))
+        .patch(`/workspace/admin/programs/${courseId}/start-review`)
+        .set(staff)
         .expect(400);
     });
 
@@ -313,9 +319,9 @@ describe('Program editing and the review lock (e2e)', () => {
 
     it('unlocks the program when the review requests changes', async () => {
       await http()
-        .patch(`/admin/programs/${courseId}/review`)
-        .set(auth(admin))
-        .send({ status: 'REJECTED', reason: 'Add a lesson' })
+        .patch(`/workspace/admin/programs/${courseId}`)
+        .set(staff)
+        .send({ status: 'REJECTED', rejectionReason: 'Add a lesson' })
         .expect(200);
       await http()
         .patch(`/lessons/${lessonId}`)
@@ -327,12 +333,12 @@ describe('Program editing and the review lock (e2e)', () => {
     it('locks the program for good once it is approved', async () => {
       await setStatus(courseId, CourseStatus.PENDING_REVIEW);
       await http()
-        .patch(`/admin/programs/${courseId}/start-review`)
-        .set(auth(admin))
+        .patch(`/workspace/admin/programs/${courseId}/start-review`)
+        .set(staff)
         .expect(200);
       await http()
-        .patch(`/admin/programs/${courseId}/review`)
-        .set(auth(admin))
+        .patch(`/workspace/admin/programs/${courseId}`)
+        .set(staff)
         .send({ status: 'ACTIVE' })
         .expect(200);
 
@@ -354,14 +360,6 @@ describe('Program editing and the review lock (e2e)', () => {
           milestones: ['Plan'],
         })
         .expect(201);
-    });
-
-    it('still lets an admin correct a live program', async () => {
-      await http()
-        .patch(`/lessons/${lessonId}`)
-        .set(auth(admin))
-        .send({ title: 'Admin fix' })
-        .expect(200);
     });
   });
   describe('lesson plan', () => {

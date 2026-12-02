@@ -16,7 +16,10 @@ import {
   createE2eApp,
   seedCourse,
   seedUser,
+  STAFF_GRANTS,
+  startWorkspaceRealm,
   type SeededUser,
+  type WorkspaceRealm,
 } from './e2e-helpers';
 
 /** Stands in for S3 so file answers can be exercised without AWS. */
@@ -45,6 +48,8 @@ const fakeFileUpload = {
 describe('Creator assignments, projects and earnings (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
+  let realm: WorkspaceRealm;
+  let staff: Record<string, string>;
   let creator: SeededUser;
   let otherCreator: SeededUser;
   let learner: SeededUser;
@@ -77,6 +82,8 @@ describe('Creator assignments, projects and earnings (e2e)', () => {
   ];
 
   beforeAll(async () => {
+    realm = await startWorkspaceRealm();
+    staff = await realm.asWorkspace(STAFF_GRANTS);
     app = await createE2eApp([
       { token: FileUploadService, value: fakeFileUpload },
     ]);
@@ -109,6 +116,7 @@ describe('Creator assignments, projects and earnings (e2e)', () => {
   });
 
   afterAll(async () => {
+    realm.close();
     await app.close();
   });
 
@@ -750,36 +758,35 @@ describe('Creator assignments, projects and earnings (e2e)', () => {
   });
 
   it('gives admins real per-program stats instead of placeholders', async () => {
-    const admin = await seedUser(app, 'admin', UserRole.ADMIN);
     const response = await http()
-      .get(`/admin/programs/${courseId}`)
-      .set(auth(admin))
+      .get(`/workspace/admin/programs/${courseId}`)
+      .set(staff)
       .expect(200);
-    expect(response.body.stats).toEqual({
+    const program = response.body.data;
+    expect(program.stats).toEqual({
       studentsEnrolled: 2,
       completedCount: 0,
       totalRevenue: 1650,
       sessionsCompleted: 0,
       sessionsTotal: 0,
     });
-    expect(response.body.students).toHaveLength(2);
-    expect(response.body.project).toBeNull();
-    expect(response.body.modules[0].lessons).toHaveLength(1);
+    expect(program.students).toHaveLength(2);
+    expect(program.project).toBeNull();
+    expect(program.modules[0].lessons).toHaveLength(1);
   });
 
   it('lists admin programs as light rows that can be searched by name', async () => {
-    const admin = await seedUser(app, 'list-admin', UserRole.ADMIN);
     const { name } = await prisma.course.findUniqueOrThrow({
       where: { id: courseId },
     });
     const response = await http()
-      .get('/admin/programs')
+      .get('/workspace/admin/programs')
       .query({ search: name.toUpperCase(), limit: 5 })
-      .set(auth(admin))
+      .set(staff)
       .expect(200);
 
-    expect(response.body).toMatchObject({ page: 1, limit: 5, total: 1 });
-    const [row] = response.body.courses;
+    expect(response.body.meta).toEqual({ page: 1, limit: 5, total: 1 });
+    const [row] = response.body.data;
     expect(row).toMatchObject({
       id: courseId,
       lessonsCount: 1,
@@ -790,19 +797,17 @@ describe('Creator assignments, projects and earnings (e2e)', () => {
   });
 
   it('refuses an admin programs page larger than the cap', async () => {
-    const admin = await seedUser(app, 'cap-admin', UserRole.ADMIN);
     await http()
-      .get('/admin/programs')
+      .get('/workspace/admin/programs')
       .query({ limit: 101 })
-      .set(auth(admin))
+      .set(staff)
       .expect(400);
   });
 
   it('answers 404 for an unknown admin program', async () => {
-    const admin = await seedUser(app, 'missing-admin', UserRole.ADMIN);
     await http()
-      .get('/admin/programs/00000000-0000-4000-8000-000000000000')
-      .set(auth(admin))
+      .get('/workspace/admin/programs/00000000-0000-4000-8000-000000000000')
+      .set(staff)
       .expect(404);
   });
 });

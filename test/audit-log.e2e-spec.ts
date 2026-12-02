@@ -12,7 +12,11 @@ import {
   createE2eApp,
   seedCourse,
   seedUser,
+  STAFF_GRANTS,
+  startWorkspaceRealm,
+  WORKSPACE_SUB,
   type SeededUser,
+  type WorkspaceRealm,
 } from './e2e-helpers';
 
 const PASSWORD = 'Correct-Horse-9';
@@ -29,7 +33,8 @@ type AuditEntryBody = {
 describe('Audit log (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
-  let admin: SeededUser;
+  let realm: WorkspaceRealm;
+  let staff: Record<string, string>;
   let creator: SeededUser;
 
   const http = () => request(app.getHttpServer());
@@ -41,16 +46,18 @@ describe('Audit log (e2e)', () => {
     });
 
   beforeAll(async () => {
+    realm = await startWorkspaceRealm();
+    staff = await realm.asWorkspace(STAFF_GRANTS);
     app = await createE2eApp();
     prisma = app.get(PrismaService);
     jest
       .spyOn(app.get(NotificationService), 'sendEmail')
       .mockResolvedValue({ data: null, error: null } as never);
-    admin = await seedUser(app, 'audit-admin', UserRole.ADMIN);
     creator = await seedUser(app, 'audit-creator', UserRole.INSTRUCTOR);
   });
 
   afterAll(async () => {
+    realm.close();
     await app.close();
   });
 
@@ -112,13 +119,13 @@ describe('Audit log (e2e)', () => {
         CourseStatus.PENDING_REVIEW,
       );
       await http()
-        .patch(`/admin/programs/${courseId}/start-review`)
-        .set(auth(admin))
+        .patch(`/workspace/admin/programs/${courseId}/start-review`)
+        .set(staff)
         .expect(200);
       await http()
-        .patch(`/admin/programs/${courseId}/review`)
-        .set(auth(admin))
-        .send({ status: 'REJECTED', reason: 'Audio is muffled' })
+        .patch(`/workspace/admin/programs/${courseId}`)
+        .set(staff)
+        .send({ status: 'REJECTED', rejectionReason: 'Audio is muffled' })
         .expect(200);
 
       const actions = await prisma.auditLog.findMany({
@@ -129,12 +136,12 @@ describe('Audit log (e2e)', () => {
       expect(actions).toEqual([
         {
           action: AUDIT_ACTIONS.COURSE_REVIEW_STARTED,
-          actorId: admin.id,
+          actorId: WORKSPACE_SUB,
           metadata: null,
         },
         {
           action: AUDIT_ACTIONS.COURSE_REJECTED,
-          actorId: admin.id,
+          actorId: WORKSPACE_SUB,
           metadata: { reason: 'Audio is muffled', attachmentsCount: 0 },
         },
       ]);
@@ -142,11 +149,14 @@ describe('Audit log (e2e)', () => {
   });
 
   describe('reading the log', () => {
-    it('is admin-only', async () => {
-      await http().get('/admin/audit-logs').set(auth(creator)).expect(403);
+    it('is workspace-only', async () => {
+      await http()
+        .get('/workspace/admin/audit-log')
+        .set(auth(creator))
+        .expect(401);
     });
 
-    it('filters by target and names the actor', async () => {
+    it('filters by target and records the workspace actor', async () => {
       const { id: courseId } = await seedCourse(
         app,
         creator.id,
@@ -154,32 +164,32 @@ describe('Audit log (e2e)', () => {
         CourseStatus.PENDING_REVIEW,
       );
       await http()
-        .patch(`/admin/programs/${courseId}/start-review`)
-        .set(auth(admin))
+        .patch(`/workspace/admin/programs/${courseId}/start-review`)
+        .set(staff)
         .expect(200);
 
       const response = await http()
-        .get('/admin/audit-logs')
+        .get('/workspace/admin/audit-log')
         .query({ targetType: 'course', targetId: courseId })
-        .set(auth(admin))
+        .set(staff)
         .expect(200);
       const body = response.body as {
-        total: number;
-        entries: AuditEntryBody[];
+        meta: { total: number };
+        data: AuditEntryBody[];
       };
-      expect(body.total).toBe(1);
-      expect(body.entries[0]).toMatchObject({
+      expect(body.meta.total).toBe(1);
+      expect(body.data[0]).toMatchObject({
         action: AUDIT_ACTIONS.COURSE_REVIEW_STARTED,
-        actorId: admin.id,
-        actorName: 'audit-admin User',
+        actorId: WORKSPACE_SUB,
+        actorName: null,
       });
     });
 
     it('rejects an unknown action filter', async () => {
       await http()
-        .get('/admin/audit-logs')
+        .get('/workspace/admin/audit-log')
         .query({ action: 'course.hacked' })
-        .set(auth(admin))
+        .set(staff)
         .expect(400);
     });
   });

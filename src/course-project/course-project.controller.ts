@@ -37,7 +37,7 @@ export class CourseProjectController {
 
   @Post()
   @UseGuards(RolesGuard)
-  @Roles(UserRole.INSTRUCTOR, UserRole.ADMIN)
+  @Roles(UserRole.INSTRUCTOR)
   @ApiOperation({
     summary: 'Create a capstone project with ordered milestones (owner only)',
   })
@@ -64,7 +64,7 @@ export class CourseProjectController {
 
   @Patch(':id')
   @UseGuards(RolesGuard)
-  @Roles(UserRole.INSTRUCTOR, UserRole.ADMIN)
+  @Roles(UserRole.INSTRUCTOR)
   @ApiOperation({ summary: 'Edit or archive/complete a project (owner only)' })
   async update(
     @Req() req: AuthenticatedRequest,
@@ -76,7 +76,7 @@ export class CourseProjectController {
 
   @Get(':id/submissions')
   @UseGuards(RolesGuard)
-  @Roles(UserRole.INSTRUCTOR, UserRole.ADMIN)
+  @Roles(UserRole.INSTRUCTOR)
   @ApiOperation({
     summary: 'All milestone submissions for a project (owner only)',
   })

@@ -2,6 +2,9 @@ import { UserRole } from '../generated/prisma/client';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+export const STAFF_SIGN_IN_MESSAGE =
+  'Staff accounts sign in through JOS Workspace.';
+
 export const CLIENT_TYPES = ['web', 'mobile'] as const;
 
 /** Roles a person may pick at sign-up; admins are only ever granted by another admin. */

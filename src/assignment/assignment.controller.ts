@@ -46,7 +46,7 @@ export class AssignmentController {
 
   @Post()
   @UseGuards(RolesGuard)
-  @Roles(UserRole.INSTRUCTOR, UserRole.ADMIN)
+  @Roles(UserRole.INSTRUCTOR)
   @ApiOperation({
     summary:
       'Create an assignment on one of your modules (draft unless publish is true)',
@@ -87,7 +87,7 @@ export class AssignmentController {
 
   @Patch(':id')
   @UseGuards(RolesGuard)
-  @Roles(UserRole.INSTRUCTOR, UserRole.ADMIN)
+  @Roles(UserRole.INSTRUCTOR)
   @ApiOperation({
     summary: 'Edit title, instructions or due date (owner only)',
   })
@@ -101,7 +101,7 @@ export class AssignmentController {
 
   @Post(':id/publish')
   @UseGuards(RolesGuard)
-  @Roles(UserRole.INSTRUCTOR, UserRole.ADMIN)
+  @Roles(UserRole.INSTRUCTOR)
   @ApiOperation({
     summary: 'Publish a draft so enrolled learners can see it (owner only)',
   })
@@ -114,7 +114,7 @@ export class AssignmentController {
 
   @Get(':id/submissions')
   @UseGuards(RolesGuard)
-  @Roles(UserRole.INSTRUCTOR, UserRole.ADMIN)
+  @Roles(UserRole.INSTRUCTOR)
   @ApiOperation({
     summary:
       'All submissions for an assignment, with signed file links (owner only)',
