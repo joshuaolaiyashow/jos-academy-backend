@@ -54,6 +54,7 @@ export const STAFF_GRANTS = [
   'creators',
   'campaigns',
   'assessment',
+  'assessment-settings',
   'audit-log',
   'analytics',
 ].map((module) => `${module}:manage`);

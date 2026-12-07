@@ -20,8 +20,15 @@ import type { AuthenticatedRequest } from '../auth/types/authenticated-request';
 import { UpdateDiscountCampaignDto } from '../discount/dto/create-discount-campaign.dto';
 import { DiscountService } from '../discount/discount.service';
 import { UserRole } from '../generated/prisma/client';
-import { OnboardingService } from '../onboarding/onboarding.service';
-import { PaginatedSearchQueryDto } from '../utils/pagination';
+import {
+  ImportAssessmentQuestionsDto,
+  UpdateAssessmentSettingDto,
+} from '../onboarding/dto/assessment-question.dto';
+import {
+  OnboardingService,
+  type QuestionImportResult,
+} from '../onboarding/onboarding.service';
+import type { ImportTemplate } from '../onboarding/question-import-template';
 import {
   WorkspaceAccountsQueryDto,
   WorkspaceAuditLogQueryDto,
@@ -29,6 +36,7 @@ import {
   WorkspaceCreateAssessmentQuestionDto,
   WorkspaceCreateCampaignDto,
   WorkspaceProgramReviewDto,
+  WorkspaceQuestionsQueryDto,
   WorkspaceUpdateAssessmentQuestionDto,
 } from './dto/workspace.dto';
 import { toAssessmentOptions, toOptionLabels } from './assessment-options';
@@ -63,10 +71,18 @@ const toWorkspaceStudent = (student: AdminStudent) => ({
   createdAt: student.personalInfo.dateJoined,
 });
 
-const toWorkspaceQuestion = <T extends { options: unknown }>(question: T) => ({
+const toWorkspaceQuestion = <
+  T extends { options: unknown; correctOptionId: string | null },
+>(
+  question: T,
+) => ({
   ...question,
   options: toOptionLabels(question.options),
+  correctAnswer: question.correctOptionId?.toUpperCase() ?? null,
 });
+
+const toCorrectOptionId = (letter: string | undefined): string | undefined =>
+  letter?.toLowerCase();
 
 /**
  * The admin routes in the JOS Workspace contract shape ({ data, meta }), so the
@@ -149,7 +165,18 @@ export class WorkspaceController {
   async readStudent(
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<WorkspaceRecord<unknown>> {
-    return { data: toWorkspaceStudent(await this.admin.getStudent(id)) };
+    const [student, assessmentResult] = await Promise.all([
+      this.admin.getStudent(id),
+      this.onboarding.getAssessmentSummary(id),
+    ]);
+    return { data: { ...toWorkspaceStudent(student), assessmentResult } };
+  }
+
+  @Get('students/:id/assessment')
+  async studentAssessment(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<{ data: unknown[] }> {
+    return { data: await this.onboarding.getAssessmentAnswers(id) };
   }
 
   @Patch('students/:id/suspend')
@@ -223,12 +250,15 @@ export class WorkspaceController {
 
   @Get('assessment')
   async listQuestions(
-    @Query() query: PaginatedSearchQueryDto,
+    @Query() { categoryId, isActive, ...query }: WorkspaceQuestionsQueryDto,
   ): Promise<WorkspacePage<unknown>> {
     const questions = (await this.onboarding.listAllQuestions()).map(
       toWorkspaceQuestion,
     );
-    return pageInMemory(questions, query, ['subject', 'prompt']);
+    return pageInMemory(questions, query, ['code', 'subject', 'prompt'], {
+      categoryId,
+      isActive,
+    });
   }
 
   @Get('assessment/:id')
@@ -243,11 +273,13 @@ export class WorkspaceController {
 
   @Post('assessment')
   async createQuestion(
-    @Body() { options, ...dto }: WorkspaceCreateAssessmentQuestionDto,
+    @Body()
+    { options, correctAnswer, ...dto }: WorkspaceCreateAssessmentQuestionDto,
   ): Promise<WorkspaceRecord<unknown>> {
     const created = await this.onboarding.createQuestion({
       ...dto,
       options: toAssessmentOptions(options),
+      correctOptionId: correctAnswer.toLowerCase(),
     });
     return { data: toWorkspaceQuestion(created) };
   }
@@ -255,11 +287,13 @@ export class WorkspaceController {
   @Patch('assessment/:id')
   async updateQuestion(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() { options, ...dto }: WorkspaceUpdateAssessmentQuestionDto,
+    @Body()
+    { options, correctAnswer, ...dto }: WorkspaceUpdateAssessmentQuestionDto,
   ): Promise<WorkspaceRecord<unknown>> {
     const updated = await this.onboarding.updateQuestion(id, {
       ...dto,
       options: options ? toAssessmentOptions(options) : undefined,
+      correctOptionId: toCorrectOptionId(correctAnswer),
     });
     return { data: toWorkspaceQuestion(updated) };
   }
@@ -269,6 +303,47 @@ export class WorkspaceController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<{ message: string }> {
     return this.onboarding.deleteQuestion(id);
+  }
+
+  @Get('assessment/import/template')
+  @ApiOperation({
+    summary:
+      'The bulk-upload template: column headers, how to fill each, and the current category names',
+  })
+  importTemplate(): Promise<ImportTemplate> {
+    return this.onboarding.getImportTemplate();
+  }
+
+  @Post('assessment/import')
+  @ApiOperation({
+    summary:
+      'Bulk upload questions from the sheet template; existing codes are updated, bad rows reported by number',
+  })
+  importQuestions(
+    @Body() { rows }: ImportAssessmentQuestionsDto,
+  ): Promise<QuestionImportResult> {
+    return this.onboarding.importQuestions(rows);
+  }
+
+  // A one-row module: how many questions each new student is served.
+  @Get('assessment-settings')
+  async listAssessmentSettings(): Promise<WorkspacePage<unknown>> {
+    const setting = await this.onboarding.getAssessmentSetting();
+    return toWorkspacePage([setting], { total: 1, page: 1, limit: 1 });
+  }
+
+  @Get('assessment-settings/:id')
+  async readAssessmentSetting(): Promise<WorkspaceRecord<unknown>> {
+    return { data: await this.onboarding.getAssessmentSetting() };
+  }
+
+  @Patch('assessment-settings/:id')
+  async updateAssessmentSetting(
+    @Body() { questionCount }: UpdateAssessmentSettingDto,
+  ): Promise<WorkspaceRecord<unknown>> {
+    return {
+      data: await this.onboarding.updateAssessmentSetting(questionCount),
+    };
   }
 
   @Get('audit-log')

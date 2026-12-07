@@ -71,6 +71,7 @@ describe('JOS Workspace contract (e2e)', () => {
       'creators',
       'campaigns',
       'assessment',
+      'assessment-settings',
       'audit-log',
     ]);
     expect(
@@ -286,35 +287,54 @@ describe('JOS Workspace contract (e2e)', () => {
 
   it('round-trips quiz answers as plain text, keeping ids by position', async () => {
     const manager = await asWorkspace(['assessment:manage']);
+    const category = await prisma.category.create({
+      data: { name: 'ws-quiz-maths' },
+    });
     const created = await http()
       .post('/workspace/admin/assessment')
       .set(manager)
       .send({
-        subject: 'maths',
+        code: 'ws-q-1',
+        categoryId: category.id,
         prompt: 'What is 12 + 27?',
-        options: ['39', '40'],
+        options: ['39', '40', '41', '29'],
+        correctAnswer: 'A',
       })
       .expect(201);
-    expect(created.body.data.options).toEqual(['39', '40']);
+    expect(created.body.data.options).toEqual(['39', '40', '41', '29']);
+    expect(created.body.data.correctAnswer).toBe('A');
     const stored = await prisma.assessmentQuestion.findUniqueOrThrow({
       where: { id: created.body.data.id },
+    });
+    expect(stored).toMatchObject({
+      code: 'WS-Q-1',
+      subject: 'ws-quiz-maths',
+      correctOptionId: 'a',
     });
     expect(stored.options).toEqual([
       { id: 'a', label: '39' },
       { id: 'b', label: '40' },
+      { id: 'c', label: '41' },
+      { id: 'd', label: '29' },
     ]);
 
     const updated = await http()
       .patch(`/workspace/admin/assessment/${created.body.data.id}`)
       .set(manager)
-      .send({ options: ['39', '40', '41'] })
+      .send({ correctAnswer: 'C' })
       .expect(200);
-    expect(updated.body.data.options).toEqual(['39', '40', '41']);
+    expect(updated.body.data.correctAnswer).toBe('C');
 
     await http()
       .post('/workspace/admin/assessment')
       .set(manager)
-      .send({ subject: 'maths', prompt: 'One answer?', options: ['only'] })
+      .send({
+        code: 'ws-q-2',
+        categoryId: category.id,
+        prompt: 'Two answers?',
+        options: ['a', 'b'],
+        correctAnswer: 'A',
+      })
       .expect(400);
   });
 

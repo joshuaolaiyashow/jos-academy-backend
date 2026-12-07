@@ -4,6 +4,7 @@ import {
   Get,
   Post,
   Put,
+  Query,
   Req,
   UploadedFile,
   UseGuards,
@@ -21,7 +22,9 @@ import {
 import { ACADEMIC_DOCUMENT_MAX_BYTES } from './academic-document';
 import { OnboardingService } from './onboarding.service';
 import { SaveOnboardingDto } from './dto/save-onboarding.dto';
+import { AssessmentQuestionsQueryDto } from './dto/assessment-question.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import type { AuthenticatedRequest } from '../auth/types/authenticated-request';
 
 @ApiTags('Onboarding')
 @ApiBearerAuth('JWT-auth')
@@ -72,8 +75,17 @@ export class OnboardingController {
     return this.onboardingService.save(req.user.id, dto);
   }
   @Get('assessment-questions')
-  @ApiOperation({ summary: 'The onboarding quiz questions set by the admin' })
-  listQuestions() {
-    return this.onboardingService.listActiveQuestions();
+  @ApiOperation({
+    summary:
+      "The learner's own random quiz set for the interests they picked; the same set comes back until the interests change",
+  })
+  listQuestions(
+    @Req() req: AuthenticatedRequest,
+    @Query() query: AssessmentQuestionsQueryDto,
+  ) {
+    return this.onboardingService.getAssessmentFor(
+      req.user.id,
+      query.interests,
+    );
   }
 }

@@ -307,6 +307,12 @@
           "readOnly": true
         },
         {
+          "name": "assessmentResult",
+          "label": "Onboarding assessment",
+          "type": "text",
+          "readOnly": true
+        },
+        {
           "name": "enrolledProgramsCount",
           "label": "Programs",
           "type": "number",
@@ -358,9 +364,7 @@
           "confirm": "Delete this student? They are signed out now and their personal data is erased in 30 days. Payments and enrollments are kept. Reactivate before then to restore the account.",
           "showWhen": {
             "field": "isDeletionPending",
-            "values": [
-              "false"
-            ]
+            "values": ["false"]
           }
         }
       ],
@@ -458,6 +462,38 @@
               "name": "discountAmount",
               "label": "Saved (USD)",
               "type": "money"
+            }
+          ]
+        },
+        {
+          "key": "assessment",
+          "label": "Assessment",
+          "path": "/workspace/admin/students/:id/assessment",
+          "fields": [
+            {
+              "name": "code",
+              "label": "Code",
+              "type": "text"
+            },
+            {
+              "name": "question",
+              "label": "Question",
+              "type": "text"
+            },
+            {
+              "name": "answer",
+              "label": "Picked",
+              "type": "text"
+            },
+            {
+              "name": "correctAnswer",
+              "label": "Correct",
+              "type": "text"
+            },
+            {
+              "name": "isCorrect",
+              "label": "Right",
+              "type": "boolean"
             }
           ]
         }
@@ -855,14 +891,24 @@
       "label": "Assessment",
       "icon": "clipboard-check",
       "path": "/workspace/admin/assessment",
-      "operations": ["list", "read", "create", "update", "delete"],
+      "operations": ["list", "read", "create", "update", "delete", "import"],
       "fields": [
         {
-          "name": "subject",
-          "label": "Subject",
+          "name": "code",
+          "label": "Code",
           "type": "text",
           "required": true,
-          "list": true
+          "list": true,
+          "sortable": true
+        },
+        {
+          "name": "categoryId",
+          "label": "Category",
+          "type": "relation",
+          "resource": "categories",
+          "required": true,
+          "list": true,
+          "filter": true
         },
         {
           "name": "prompt",
@@ -873,21 +919,44 @@
         },
         {
           "name": "options",
-          "label": "Answers",
+          "label": "Answers (A, B, C, D in order)",
           "type": "list",
           "required": true
         },
         {
-          "name": "order",
-          "label": "Order",
-          "type": "number",
-          "list": true
+          "name": "correctAnswer",
+          "label": "Correct answer",
+          "type": "select",
+          "required": true,
+          "options": [
+            {
+              "value": "A",
+              "label": "A"
+            },
+            {
+              "value": "B",
+              "label": "B"
+            },
+            {
+              "value": "C",
+              "label": "C"
+            },
+            {
+              "value": "D",
+              "label": "D"
+            }
+          ]
         },
         {
           "name": "isActive",
           "label": "Active",
           "type": "boolean",
-          "list": true
+          "list": true,
+          "filter": true,
+          "filterOptions": {
+            "true": "Active",
+            "false": "Inactive"
+          }
         },
         {
           "name": "updatedAt",
@@ -896,6 +965,29 @@
           "readOnly": true
         }
       ]
+    },
+    {
+      "key": "assessment-settings",
+      "label": "Assessment settings",
+      "icon": "clipboard-check",
+      "path": "/workspace/admin/assessment-settings",
+      "fields": [
+        {
+          "name": "questionCount",
+          "label": "Questions per student (10\u201320)",
+          "type": "number",
+          "required": true,
+          "list": true
+        },
+        {
+          "name": "updatedAt",
+          "label": "Updated",
+          "type": "datetime",
+          "readOnly": true,
+          "list": true
+        }
+      ],
+      "operations": ["list", "read", "update"]
     },
     {
       "key": "audit-log",

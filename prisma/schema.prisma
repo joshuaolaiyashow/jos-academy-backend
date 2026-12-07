@@ -101,12 +101,14 @@ model Verification {
 }
 
 model Category {
-  id          String   @id @default(uuid())
-  name        String   @unique
-  description String?
-  courses     Course[]
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id                  String               @id @default(uuid())
+  name                String               @unique
+  description         String?
+  courses             Course[]
+  // Onboarding questions for students who pick this category as an interest
+  assessmentQuestions AssessmentQuestion[]
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
 }
 
 model Course {
@@ -718,6 +720,9 @@ model StudentOnboarding {
   assessmentTotal        Int?                    @default(16)
   assessmentAnswers      Json?
   assessmentCompleted    Boolean                 @default(false)
+  // The random set this student was served, in order, and the category ids it was drawn for; reused until they change.
+  assessmentQuestionIds  String[]                @default([])
+  assessmentInterests    String[]                @default([])
   currentStep            OnboardingStep          @default(INTERESTS)
   isCompleted            Boolean                 @default(false)
   completedAt            DateTime?
@@ -728,16 +733,30 @@ model StudentOnboarding {
 }
 
 model AssessmentQuestion {
-  id        String   @id @default(uuid())
-  subject   String
-  prompt    String
-  options   Json
-  order     Int      @default(0)
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id              String    @id @default(uuid())
+  // Bank id from the question sheet (e.g. ROB-01); bulk upload updates by it. Null on the older general questions.
+  code            String?   @unique
+  // Students who pick this category as an interest are drawn from its questions; untagged ones are never served.
+  categoryId      String?
+  category        Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  subject         String
+  prompt          String
+  options         Json
+  correctOptionId String?
+  order           Int       @default(0)
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   @@index([isActive, order])
+  @@index([isActive, categoryId])
+}
+
+// One row (id "default"); a missing row means the default count.
+model AssessmentSetting {
+  id            String   @id @default("default")
+  questionCount Int      @default(15)
+  updatedAt     DateTime @updatedAt
 }
 
 enum BadgeTriggerType {

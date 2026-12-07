@@ -13,6 +13,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { ACADEMIC_RECORD_TYPES } from '../academic-document';
+import { AssessmentAnswerDto } from './assessment-question.dto';
 import {
   AcademicBackgroundType,
   EducationLevel,
@@ -20,8 +21,8 @@ import {
 } from '../../generated/prisma/client';
 
 const MAX_INTERESTS = 20;
-/** Onboarding asks for one learning interest. */
-const MAX_INTEREST_SELECTIONS = 1;
+/** Students may pick any of the learning interests on offer. */
+const MAX_INTEREST_SELECTIONS = 10;
 const MAX_TEXT_LENGTH = 200;
 const MAX_ACADEMIC_DOCUMENTS = 20;
 const FILE_NAME_MAX_LENGTH = 255;
@@ -120,12 +121,11 @@ export class SaveOnboardingDto {
   @Type(() => AcademicDocumentDto)
   academicDocuments?: AcademicDocumentDto[];
 
-  @ApiPropertyOptional({
-    description: 'Assessment answers: [{ questionId, selectedOptionId }]',
-    type: [Object],
-  })
+  @ApiPropertyOptional({ type: [AssessmentAnswerDto] })
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(100)
-  assessmentAnswers?: Record<string, unknown>[];
+  @ValidateNested({ each: true })
+  @Type(() => AssessmentAnswerDto)
+  assessmentAnswers?: AssessmentAnswerDto[];
 }
